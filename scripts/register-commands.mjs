@@ -1,5 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { createCommands } from "../src/melbow/commands.js";
 
 function loadEnvFile() {
   const path = resolve(process.cwd(), ".dev.vars");
@@ -16,6 +18,11 @@ function loadEnvFile() {
   return env;
 }
 
+function loadConfig() {
+  const path = fileURLToPath(new URL("../melbow.config.json", import.meta.url));
+  return JSON.parse(readFileSync(path, "utf8"));
+}
+
 // GitHub Actions supplies secrets through process.env; local runs can use .dev.vars.
 const env = { ...loadEnvFile(), ...process.env };
 const token = env.DISCORD_TOKEN;
@@ -30,18 +37,9 @@ if (!appId) {
   process.exit(1);
 }
 
-const commands = [
-  {
-    name: "aiprivacypolicy",
-    description: "Show the AramGPT privacy policy",
-    dm_permission: true
-  },
-  {
-    name: "clearmemory",
-    description: "Clear your AramGPT conversation history in this channel",
-    dm_permission: true
-  }
-];
+const commands = Object.values(createCommands(loadConfig())).map(
+  (command) => command.data
+);
 
 const response = await fetch(`https://discord.com/api/v10/applications/${appId}/commands`, {
   method: "PUT",

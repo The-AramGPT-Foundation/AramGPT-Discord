@@ -2,6 +2,11 @@ name = "aramgpt"
 main = "src/worker.js"
 compatibility_date = "2026-09-20"
 
+# Secrets (set with `wrangler secret put`, never commit them):
+#   DISCORD_TOKEN
+#   MELBOW_AI_TOKEN (or GROQ_API_KEY)
+#   MELBOW_AI_TOKEN_FALLBACK (optional)
+
 [durable_objects]
 bindings = [
   { name = "DISCORD_GATEWAY", class_name = "DiscordGateway" }
