@@ -1,11 +1,10 @@
 # AramGPT (Discord)
 
-An AI Discord bot, powered by [Groq](https://groq.com). Runs on Cloudflare Workers — free to host, no server to babysit.
+An AI Discord bot, powered by [Groq](https://groq.com) and [Melbow Engine](https://80hdnet.work/80HD-0/melbow). Runs on Cloudflare Workers — free to host, no server to babysit.
 
 ## Features
 
 - Chat by pinging the bot: `@AramGPT What's 1+1?`
-- `/aiprivacypolicy` or `/clearmemory` — shows the bot's privacy policy
 - `/clearmemory` — clears your conversation history in the current channel
 - Fast inference via Groq's LLM API (GPT OSS 120B)
 - Stays online on its own — no manual restarts (Durable Object keeps the gateway alive, a cron job revives it if Discord drops the connection)
