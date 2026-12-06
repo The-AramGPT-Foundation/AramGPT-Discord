@@ -1,6 +1,6 @@
 # AramGPT (Discord)
 
-An AI Discord bot, powered by [Groq](https://groq.com) and [Melbow Engine](https://80hdnet.work/80HD-0/melbow). Runs on Cloudflare Workers — free to host, no server to babysit.
+An AI Discord bot, powered by [Groq](https://groq.com) and [Melbow Engine](https://github.com/80HD-0/melbow). Runs on Cloudflare Workers — free to host, no server to babysit.
 
 ## Features
 
