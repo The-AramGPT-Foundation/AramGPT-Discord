@@ -205,7 +205,8 @@ ${detail.slice(0, 1000)}`;
  *
  * Loads the user's whole memory (melbow is per-user, not per-channel), appends
  * the new prompt, calls the primary endpoint, then the fallback endpoint if one
- * is configured, and only persists the exchange when a response arrives.
+ * is configured, then the fast model on the fallback endpoint (melbow 1.1),
+ * and only persists the exchange when a response arrives.
  */
 export async function callAPI({ storage, userId, model, message, config, env }) {
   const persona = config.personas?.[config.defaultPersona] ?? "";
@@ -235,8 +236,19 @@ export async function callAPI({ storage, userId, model, message, config, env }) 
           useFallback: true
         });
       } catch (fallbackError) {
-        status("ai", "Fallback AI server failed to respond.");
-        return failureMessage(fallbackError);
+        status("ai", "Fallback AI server failed to respond. Attempting fast model...");
+        try {
+          result = await requestCompletion({
+            config,
+            env,
+            model: config.fastModel || model,
+            messages,
+            useFallback: true
+          });
+        } catch (fastError) {
+          status("ai", "Fast model failed to respond. No more fallbacks available.");
+          return failureMessage(fastError);
+        }
       }
     } else {
       status("ai", "AI server failed to respond. No fallback endpoint set.");

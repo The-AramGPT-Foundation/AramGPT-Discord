@@ -68,13 +68,13 @@ See [`.dev.vars.example`](./.dev.vars.example) for the local format.
 
 ## Updating the Melbow engine
 
-The port is not a git submodule, so upstream updates are reviewed before they land:
+The port is not a git submodule, so upstream updates are reviewed before they land. Updates are pinned to the release named by `engineVersion` in `melbow.config.json` (currently `1.1`):
 
 ```bash
 npm run melbow:update
 ```
 
-That command adds a `melbow` git remote if needed, fetches upstream `master`, and prints diffs between upstream files and their ported counterparts:
+That command adds a `melbow` git remote if needed, fetches the pinned melbow tag, and prints diffs between upstream files and their ported counterparts:
 
 | Upstream | Ported file |
 |---|---|
@@ -84,7 +84,13 @@ That command adds a `melbow` git remote if needed, fetches upstream `master`, an
 | `updatecommands.js` | `scripts/register-commands.mjs` |
 | `configexample.json` | `melbow.config.json` |
 
-Review the diffs, port the changes you want, and commit. Fetching upstream alone does not change the running bot.
+To inspect a different release without changing the pin:
+
+```bash
+MELBOW_VERSION=1.0 npm run melbow:update
+```
+
+Review the diffs, port the changes you want, and commit. Fetching a release alone does not change the running bot. To move to a new release, change `engineVersion` in `melbow.config.json` first.
 
 ## Where is AramGPT?
 
