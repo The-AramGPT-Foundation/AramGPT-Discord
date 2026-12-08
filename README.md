@@ -95,7 +95,7 @@ For a one-off look at another release without changing the pin:
 MELBOW_VERSION=1.0 npm run melbow:update
 ```
 
-The `Check Melbow Release` GitHub Action runs every Monday (and on demand) and opens an issue when a newer melbow tag exists.
+Mel announces new melbow releases in Discord, so `npm run melbow:check` is only needed when you want to confirm the pin yourself.
 
 Review the diffs, port the changes you want, run `npm run build`, and commit. Fetching or bumping a release alone does not change the running bot.
 
