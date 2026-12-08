@@ -68,13 +68,18 @@ See [`.dev.vars.example`](./.dev.vars.example) for the local format.
 
 ## Updating the Melbow engine
 
-The port is not a git submodule, so upstream updates are reviewed before they land. Updates are pinned to the release named by `engineVersion` in `melbow.config.json` (currently `1.1`):
+The port is not a git submodule, so upstream updates are reviewed before they land. Updates are pinned to the release named by `engineVersion` in `melbow.config.json` (currently `1.1`).
 
 ```bash
-npm run melbow:update
+npm run melbow:check             # is a newer release out?
+npm run melbow:preview -- 1.2    # show what changed since the pin
+npm run melbow:bump -- 1.2       # move the pin to 1.2
+npm run melbow:update            # show drift between the pinned release and this port
 ```
 
-That command adds a `melbow` git remote if needed, fetches the pinned melbow tag, and prints diffs between upstream files and their ported counterparts:
+`melbow:check` and `melbow:preview` are read-only. `melbow:bump` edits `engineVersion` but does not port the engine changes, so the bot keeps running the old behavior until you update `src/`.
+
+The files changed by a release usually map like this:
 
 | Upstream | Ported file |
 |---|---|
@@ -84,13 +89,16 @@ That command adds a `melbow` git remote if needed, fetches the pinned melbow tag
 | `updatecommands.js` | `scripts/register-commands.mjs` |
 | `configexample.json` | `melbow.config.json` |
 
-To inspect a different release without changing the pin:
+For a one-off look at another release without changing the pin:
 
 ```bash
 MELBOW_VERSION=1.0 npm run melbow:update
 ```
 
-Review the diffs, port the changes you want, and commit. Fetching a release alone does not change the running bot. To move to a new release, change `engineVersion` in `melbow.config.json` first.
+The `Check Melbow Release` GitHub Action runs every Monday (and on demand) and opens an issue when a newer melbow tag exists.
+
+Review the diffs, port the changes you want, run `npm run build`, and commit. Fetching or bumping a release alone does not change the running bot.
+
 
 ## Where is AramGPT?
 

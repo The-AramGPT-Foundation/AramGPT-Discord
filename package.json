@@ -9,6 +9,9 @@
     "deploy": "wrangler deploy",
     "register:commands": "node scripts/register-commands.mjs",
     "melbow:update": "bash scripts/melbow-update.sh",
+    "melbow:check": "bash scripts/melbow-update.sh check",
+    "melbow:preview": "bash scripts/melbow-update.sh preview",
+    "melbow:bump": "bash scripts/melbow-update.sh bump",
     "secret:token": "wrangler secret put DISCORD_TOKEN",
     "secret:groq": "wrangler secret put GROQ_API_KEY"
   },
