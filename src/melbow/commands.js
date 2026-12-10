@@ -1,13 +1,17 @@
 import {
   addMemory,
   callAPI,
+  cancelRequest,
   clearMemory,
+  getController,
+  releaseController,
   status,
   userConf
 } from "./common.js";
 
 const STRING = 3;
 const BOOLEAN = 5;
+const USER = 6;
 const MAX_CHOICES = 25;
 
 function personaChoices(config) {
@@ -68,6 +72,10 @@ export function createCommands(config) {
 **/clearmemory** - Clears your memory with the AI.
 **/fastmodel** - Toggles the faster AI model.
 **/waitmsgs** - Toggles the waiting message under AI responses.
+**/authorize** - Authorizes another user to join your memory file.
+**/deauthorize** - Revokes a user's access to join your memory file.
+**/joinmem** - Join another user's conversation with the bot. Leave the user blank to unjoin.
+**/cancelrequest** - Cancels your current message request if you have one.
 
 **Note:** This bot is running the open-source Melbow engine. It is not unique or developed by the bot owner (unless the bot owner is 80HD-0).`
     },
@@ -88,14 +96,20 @@ export function createCommands(config) {
       },
       handler: async ({ storage, userId, options, env }) => {
         status("command", "Discreet AI call requested");
-        return callAPI({
-          storage,
-          userId,
-          model: config.model,
-          message: options.message,
-          config,
-          env
-        });
+        const controller = getController(userId);
+        try {
+          return await callAPI({
+            storage,
+            userId,
+            model: config.model,
+            message: options.message,
+            config,
+            env,
+            signal: controller.signal
+          });
+        } finally {
+          releaseController(userId, controller);
+        }
       }
     },
 
@@ -203,8 +217,107 @@ export function createCommands(config) {
       },
       handler: async ({ storage, userId, options }) => {
         status("command", `User ${userId} requested to enable/disable waitmsgs.`);
-        await userConf(storage, userId, "waitmsgs", options.waitmsgs);
+        await userConf(storage, userId, "waitmsgs", options.waitmsgs, "set");
         return `Waitmessages have been set to ${Boolean(options.waitmsgs)}!`;
+      }
+    },
+
+    authorize: {
+      data: {
+        name: "authorize",
+        description: "Authorize another user to join into your memory file!",
+        options: [
+          {
+            type: USER,
+            name: "user",
+            description: "Who to authorize",
+            required: true
+          }
+        ]
+      },
+      handler: async ({ storage, userId, options }) => {
+        const target = String(options.user);
+        status(
+          "command",
+          `User ${userId} authorized ${target} to join their memory file.`
+        );
+        await userConf(storage, userId, "authorizedusers", target, "join");
+        return `Authorized <@${target}> to join your memory file!`;
+      }
+    },
+
+    deauthorize: {
+      data: {
+        name: "deauthorize",
+        description:
+          "Deauthorize another user to prevent them from joining into your memory file!",
+        options: [
+          {
+            type: USER,
+            name: "user",
+            description: "Who to deauthorize",
+            required: true
+          }
+        ]
+      },
+      handler: async ({ storage, userId, options }) => {
+        const target = String(options.user);
+        status(
+          "command",
+          `User ${userId} deauthorized ${target} from joining their memory file.`
+        );
+        await userConf(storage, userId, "authorizedusers", target, "unjoin");
+        return `Deauthorized <@${target}> from joining your memory file!`;
+      }
+    },
+
+    joinmem: {
+      data: {
+        name: "joinmem",
+        description:
+          "Join another person's conversation with the bot! Requires them to authorize you.",
+        options: [
+          {
+            type: USER,
+            name: "user",
+            description: "Who to join, leave blank to unjoin",
+            required: false
+          }
+        ]
+      },
+      handler: async ({ storage, userId, options }) => {
+        if (options.user == null) {
+          status("command", `User ${userId} unjoined their memory file.`);
+          await userConf(storage, userId, "joinedmem", "", "set");
+          return "Unjoined your memory file!";
+        }
+
+        const target = String(options.user);
+
+        if (target === String(userId)) {
+          return "You cannot join your own memory file.";
+        }
+
+        status(
+          "command",
+          `User ${userId} joined ${target}'s memory file.`
+        );
+        await userConf(storage, userId, "joinedmem", target, "set");
+        return `Joined <@${target}>'s memory file! Make sure you are authorized to do so or messages will fail to send.`;
+      }
+    },
+
+    cancelrequest: {
+      data: {
+        name: "cancelrequest",
+        description: "Cancels your current message request if you have one."
+      },
+      handler: async ({ userId }) => {
+        status(
+          "command",
+          `User ${userId} requested to cancel their current message request.`
+        );
+        return cancelRequest(userId);
       }
     }
   };

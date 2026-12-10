@@ -8,7 +8,7 @@ function mentionPattern(clientId) {
 }
 
 /** melbow's promptfilter(), adapted for Discord's raw message payloads. */
-export function promptFilter(content, displayName, clientId) {
+export function promptFilter(content, displayName, clientId, mentionedUsers = []) {
   let finale = content ?? "";
   const pattern = mentionPattern(clientId);
 
@@ -24,6 +24,15 @@ export function promptFilter(content, displayName, clientId) {
   if (pattern) {
     finale = finale.replaceAll(pattern, "(Mentioned you)");
   }
+
+  // Melbow 1.2 turns remaining user mentions into readable names. The raw
+  // gateway has no user cache, so use the mentions attached to the message.
+  finale = finale.replace(/<@!?(\d+)>/g, (_match, id) => {
+    const user = mentionedUsers.find((entry) => entry && String(entry.id) === id);
+    const name = user?.global_name ?? user?.username;
+
+    return name ? `[User ${name}]` : "Unknown User";
+  });
 
   return finale;
 }

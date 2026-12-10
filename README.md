@@ -19,6 +19,9 @@ The upstream engine is a Node.js bot built on `discord.js` and the filesystem. T
 - `/discreet` — private ephemeral AI answer
 - `/fastmodel` — toggles the faster model
 - `/waitmsgs` — toggles the random "Response loading..." message
+- `/authorize` / `/deauthorize` — let another user (not) join your memory file
+- `/joinmem` — join an authorized user's conversation, or leave it blank to unjoin
+- `/cancelrequest` — aborts your current in-flight AI request
 - `/ping`, `/info`, `/help`
 - Primary + fallback AI endpoint, with fast/fallback model support
 - Stays online on its own (Durable Object keeps the gateway alive, a cron job revives it if Discord drops the connection)
@@ -68,7 +71,7 @@ See [`.dev.vars.example`](./.dev.vars.example) for the local format.
 
 ## Updating the Melbow engine
 
-The port is not a git submodule, so upstream updates are reviewed before they land. Updates are pinned to the release named by `engineVersion` in `melbow.config.json` (currently `1.1`).
+The port is not a git submodule, so upstream updates are reviewed before they land. Updates are pinned to the release named by `engineVersion` in `melbow.config.json` (currently `1.2`).
 
 ```bash
 npm run melbow:check             # is a newer release out?

@@ -1,6 +1,11 @@
 import { DurableObject } from "cloudflare:workers";
 import melbowConfig from "../melbow.config.json";
-import { callAPI, getUserConf } from "./melbow/common.js";
+import {
+  callAPI,
+  getController,
+  getUserConf,
+  releaseController
+} from "./melbow/common.js";
 import { createCommands } from "./melbow/commands.js";
 import { clamp, pickLoadingMessage, promptFilter } from "./melbow/prompt.js";
 
@@ -424,15 +429,29 @@ export class DiscordGateway extends DurableObject {
         : melbowConfig.model;
 
     const displayName = d.author.global_name ?? d.author.username ?? "unknown";
-    const prompt = promptFilter(d.content ?? "", displayName, this.botId);
-    const answer = await callAPI({
-      storage: this.ctx.storage,
-      userId,
-      model,
-      message: prompt,
-      config: melbowConfig,
-      env: this.env
-    });
+    const prompt = promptFilter(
+      d.content ?? "",
+      displayName,
+      this.botId,
+      d.mentions ?? []
+    );
+
+    const controller = getController(userId);
+    let answer;
+
+    try {
+      answer = await callAPI({
+        storage: this.ctx.storage,
+        userId,
+        model,
+        message: prompt,
+        config: melbowConfig,
+        env: this.env,
+        signal: controller.signal
+      });
+    } finally {
+      releaseController(userId, controller);
+    }
 
     const sent = await this.reply(d, clamp(answer));
 
