@@ -447,7 +447,6 @@ export class DiscordGateway extends DurableObject {
   }
 
   async onMessageCreate(d) {
-    if (d.author?.bot) return;
     if (!d.channel_id) return;
     if (!(await this.isMentioned(d))) return;
 
