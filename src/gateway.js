@@ -16,6 +16,7 @@ const GATEWAY_VERSION = "10";
 const PRESENCE_REFRESH_MS = 5 * 60 * 1000;
 const RECONNECT_DELAY_MS = 3000;
 const NOT_READY_TIMEOUT_MS = 60000;
+const ROLE_CACHE_MS = 5 * 60 * 1000;
 
 const INTENTS = 33281;
 
@@ -40,6 +41,8 @@ export class DiscordGateway extends DurableObject {
     this.reconnectScheduled = false;
     this.wsOpenedAt = 0;
     this.connectTimeoutMs = 15000;
+    this.botRoles = new Map();
+    this.botRoleFetches = new Map();
     this.commands = createCommands(melbowConfig);
   }
 
@@ -243,6 +246,49 @@ export class DiscordGateway extends DurableObject {
     return response.json();
   }
 
+  /** Role IDs the bot currently has in a guild, cached for a few minutes. */
+  async getBotRoleIds(guildId) {
+    if (!guildId || !this.botId) return new Set();
+
+    const cached = this.botRoles.get(guildId);
+    if (cached && Date.now() - cached.at < ROLE_CACHE_MS) {
+      return cached.ids;
+    }
+
+    const pending = this.botRoleFetches.get(guildId);
+    if (pending) return pending;
+
+    const request = (async () => {
+      const ids = new Set();
+
+      try {
+        const response = await fetch(
+          `${DISCORD_API}/guilds/${guildId}/members/${this.botId}`,
+          { headers: { Authorization: `Bot ${this.env.DISCORD_TOKEN}` } }
+        );
+
+        if (response.ok) {
+          const member = await response.json();
+          for (const id of member.roles ?? []) ids.add(id);
+        } else {
+          console.warn(
+            `could not read bot member in guild ${guildId}: ${response.status}`
+          );
+        }
+      } catch (error) {
+        console.error(`failed to read bot roles in guild ${guildId}:`, error);
+      } finally {
+        this.botRoleFetches.delete(guildId);
+      }
+
+      this.botRoles.set(guildId, { ids, at: Date.now() });
+      return ids;
+    })();
+
+    this.botRoleFetches.set(guildId, request);
+    return request;
+  }
+
   async handleMessage(raw) {
     let frame;
 
@@ -403,7 +449,7 @@ export class DiscordGateway extends DurableObject {
   async onMessageCreate(d) {
     if (d.author?.bot) return;
     if (!d.channel_id) return;
-    if (!this.isMentioned(d)) return;
+    if (!(await this.isMentioned(d))) return;
 
     if (melbowConfig.respondToEveryone && d.mention_everyone) {
       console.log(
@@ -485,7 +531,7 @@ export class DiscordGateway extends DurableObject {
     }
   }
 
-  isMentioned(d) {
+  async isMentioned(d) {
     if (melbowConfig.respondToEveryone && d.mention_everyone) return true;
 
     const content = d.content ?? "";
@@ -493,8 +539,24 @@ export class DiscordGateway extends DurableObject {
     if (this.botId && content.includes(`<@${this.botId}>`)) return true;
     if (this.botId && content.includes(`<@!${this.botId}>`)) return true;
 
-    if (Array.isArray(d.mentions)) {
-      return d.mentions.some((m) => m && m.id === this.botId);
+    if (
+      Array.isArray(d.mentions) &&
+      d.mentions.some((m) => m && m.id === this.botId)
+    ) {
+      return true;
+    }
+
+    // discord.js treats a ping of any role the bot has as a mention of the bot,
+    // so Melbow answered those too. The raw gateway only gives role IDs, so
+    // compare them with the bot's current roles in that guild.
+    if (
+      melbowConfig.respondToRoleMentions &&
+      d.guild_id &&
+      Array.isArray(d.mention_roles) &&
+      d.mention_roles.length > 0
+    ) {
+      const roleIds = await this.getBotRoleIds(d.guild_id);
+      return d.mention_roles.some((id) => roleIds.has(id));
     }
 
     return false;

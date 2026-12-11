@@ -40,7 +40,7 @@ AramGPT replies. That's it.
 
 ## Configuration
 
-Non-secret settings live in [`melbow.config.json`](./melbow.config.json): personas, default persona, model names, endpoints, loading messages, and the `respondToEveryone` toggle. When `respondToEveryone` is `true`, an `@everyone` or `@here` ping triggers a reply even though the bot was not mentioned directly; the reply itself never re-pings everyone.
+Non-secret settings live in [`melbow.config.json`](./melbow.config.json): personas, default persona, model names, endpoints, loading messages, and the mention toggles. With `respondToEveryone` and `respondToRoleMentions` enabled, the bot answers `@everyone`, `@here`, and pings of any role it holds — matching discord.js/Melbow, where `mentions.has(bot)` is true for those. Replies are sent with `allowed_mentions: { parse: [] }`, so the bot can never re-ping everyone, roles, or users.
 
 Secrets live in Cloudflare, never in the repo:
 
