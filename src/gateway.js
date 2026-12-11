@@ -405,6 +405,12 @@ export class DiscordGateway extends DurableObject {
     if (!d.channel_id) return;
     if (!this.isMentioned(d)) return;
 
+    if (melbowConfig.respondToEveryone && d.mention_everyone) {
+      console.log(
+        `[GATEWAY] Responding to @everyone ping in channel ${d.channel_id}.`
+      );
+    }
+
     const userId = d.author.id;
     const userconf = getUserConf(this.ctx.storage, userId);
 
@@ -460,7 +466,9 @@ export class DiscordGateway extends DurableObject {
         console.warn(
           `Failed to reply in channel ${d.channel_id} because the original message was deleted.`
         );
-        await this.sendMessage(d.channel_id, clamp(answer));
+        await this.sendMessage(d.channel_id, clamp(answer), undefined, {
+          parse: []
+        });
         await this.sendMessage(
           d.channel_id,
           "The AI tried to respond, but the message it was replying to was deleted. Please try again."
@@ -478,6 +486,8 @@ export class DiscordGateway extends DurableObject {
   }
 
   isMentioned(d) {
+    if (melbowConfig.respondToEveryone && d.mention_everyone) return true;
+
     const content = d.content ?? "";
 
     if (this.botId && content.includes(`<@${this.botId}>`)) return true;
@@ -620,6 +630,7 @@ export class DiscordGateway extends DurableObject {
   }
 
   reply(d, content) {
-    return this.sendMessage(d.channel_id, content, d);
+    // Never let AI output ping @everyone, roles, or users.
+    return this.sendMessage(d.channel_id, content, d, { parse: [] });
   }
 }

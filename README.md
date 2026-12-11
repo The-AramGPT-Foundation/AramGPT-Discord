@@ -40,7 +40,7 @@ AramGPT replies. That's it.
 
 ## Configuration
 
-Non-secret settings live in [`melbow.config.json`](./melbow.config.json): personas, default persona, model names, endpoints, and loading messages.
+Non-secret settings live in [`melbow.config.json`](./melbow.config.json): personas, default persona, model names, endpoints, loading messages, and the `respondToEveryone` toggle. When `respondToEveryone` is `true`, an `@everyone` or `@here` ping triggers a reply even though the bot was not mentioned directly; the reply itself never re-pings everyone.
 
 Secrets live in Cloudflare, never in the repo:
 
@@ -71,12 +71,12 @@ See [`.dev.vars.example`](./.dev.vars.example) for the local format.
 
 ## Updating the Melbow engine
 
-The port is not a git submodule, so upstream updates are reviewed before they land. Updates are pinned to the release named by `engineVersion` in `melbow.config.json` (currently `1.2`).
+The port is not a git submodule, so upstream updates are reviewed before they land. Updates are pinned to the release named by `engineVersion` in `melbow.config.json` (currently `1.2.1`).
 
 ```bash
 npm run melbow:check             # is a newer release out?
-npm run melbow:preview -- 1.2    # show what changed since the pin
-npm run melbow:bump -- 1.2       # move the pin to 1.2
+npm run melbow:preview -- 1.2.1  # show what changed since the pin
+npm run melbow:bump -- 1.2.1     # move the pin to 1.2.1
 npm run melbow:update            # show drift between the pinned release and this port
 ```
 
