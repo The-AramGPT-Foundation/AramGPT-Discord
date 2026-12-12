@@ -19,6 +19,19 @@ const DEFAULT_USERCONF = {
 // Melbow 1.2 added these columns. Older Durable Objects already have a
 // userconf table, so add them lazily when the object wakes up.
 const migratedStorage = new WeakSet();
+const migratedMemoryStorage = new WeakSet();
+
+function migrateMemory(storage) {
+  if (migratedMemoryStorage.has(storage)) return;
+
+  try {
+    storage.sql.exec("ALTER TABLE memory ADD COLUMN persona_key TEXT");
+  } catch {
+    // The column already exists (or the table was just created with it).
+  }
+
+  migratedMemoryStorage.add(storage);
+}
 
 function migrateUserConf(storage) {
   if (migratedStorage.has(storage)) return;
@@ -44,13 +57,15 @@ export function ensureSchema(storage) {
       user_id TEXT NOT NULL,
       role TEXT NOT NULL,
       content TEXT NOT NULL,
-      created_at INTEGER NOT NULL
+      created_at INTEGER NOT NULL,
+      persona_key TEXT
     )
   `);
   storage.sql.exec(`
     CREATE INDEX IF NOT EXISTS memory_user_id
       ON memory (user_id, id)
   `);
+  migrateMemory(storage);
   storage.sql.exec(`
     CREATE TABLE IF NOT EXISTS userconf (
       user_id TEXT PRIMARY KEY,
@@ -204,14 +219,15 @@ export function userConf(storage, userId, option, value, mode = "set") {
   status("filesystem", `Wrote ${option}=${encoded} to userconf for ${userId}.`);
 }
 
-export function clearMemory(storage, userId, persona) {
+export function clearMemory(storage, userId, persona, personaKey = null) {
   ensureSchema(storage);
   storage.sql.exec("DELETE FROM memory WHERE user_id = ?", userId);
   storage.sql.exec(
-    "INSERT INTO memory (user_id, role, content, created_at) VALUES (?, 'system', ?, ?)",
+    "INSERT INTO memory (user_id, role, content, created_at, persona_key) VALUES (?, 'system', ?, ?, ?)",
     userId,
     persona,
-    Date.now()
+    Date.now(),
+    personaKey
   );
   ensureUserConf(storage, userId);
   status("filesystem", `Cleared memory file for ${userId} and set the system prompt.`);
@@ -229,18 +245,79 @@ export function addMemory(storage, userId, role, content) {
   status("filesystem", `Added ${role} message to memory for ${userId}.`);
 }
 
-export function readMemory(storage, userId, persona) {
+function sharedPrefixLength(a, b) {
+  const limit = Math.min(a.length, b.length);
+  let i = 0;
+  while (i < limit && a[i] === b[i]) i += 1;
+  return i;
+}
+
+/**
+ * Figure out which configured persona a stored system prompt belongs to.
+ * New rows carry persona_key; rows written before that column existed are
+ * matched to the preset they share the longest prefix with, so editing a
+ * persona's text still refreshes the right user's prompt instead of resetting
+ * everyone to the default.
+ */
+function resolvePersonaKey(storedKey, content, personas) {
+  if (storedKey && Object.prototype.hasOwnProperty.call(personas, storedKey)) {
+    return storedKey;
+  }
+
+  let bestKey = null;
+  let bestLength = 0;
+
+  for (const [key, text] of Object.entries(personas)) {
+    const length = sharedPrefixLength(content, text);
+    if (length > bestLength) {
+      bestLength = length;
+      bestKey = key;
+    }
+  }
+
+  return bestLength >= 16 ? bestKey : null;
+}
+
+/**
+ * Loads a user's memory and keeps the stored system prompt in sync with the
+ * current persona text. The prompt is seeded once, so without this refresh a
+ * config change (like tightening the emoji rule) would only affect new users.
+ */
+export function readMemory(storage, userId, personas, defaultKey) {
   ensureSchema(storage);
   let rows = storage.sql
     .exec(
-      "SELECT role, content FROM memory WHERE user_id = ? ORDER BY id ASC",
+      "SELECT id, role, content, persona_key FROM memory WHERE user_id = ? ORDER BY id ASC",
       userId
     )
     .toArray();
 
   if (rows.length === 0) {
-    clearMemory(storage, userId, persona);
-    rows = [{ role: "system", content: persona }];
+    const key = defaultKey ?? Object.keys(personas)[0] ?? null;
+    const persona = (key && personas[key]) || "";
+    clearMemory(storage, userId, persona, key);
+    rows = [{ id: null, role: "system", content: persona, persona_key: key }];
+  }
+
+  const first = rows[0];
+  if (first?.role === "system") {
+    const key = resolvePersonaKey(first.persona_key, first.content, personas);
+    const current = key ? personas[key] : null;
+
+    if (current != null && (current !== first.content || key !== first.persona_key)) {
+      if (first.id != null) {
+        storage.sql.exec(
+          "UPDATE memory SET content = ?, persona_key = ? WHERE id = ?",
+          current,
+          key,
+          first.id
+        );
+        status("filesystem", `Refreshed system prompt for ${userId} to ${key}.`);
+      }
+
+      first.content = current;
+      first.persona_key = key;
+    }
   }
 
   return rows.map((row) => ({ role: row.role, content: row.content }));
@@ -361,7 +438,8 @@ export async function callAPI({
   env,
   signal
 }) {
-  const persona = config.personas?.[config.defaultPersona] ?? "";
+  const personas = config.personas ?? {};
+  const defaultKey = config.defaultPersona ?? Object.keys(personas)[0];
   let realUserId = userId;
   const userconf = getUserConf(storage, userId);
 
@@ -393,7 +471,7 @@ export async function callAPI({
     status("ai", `User ${userId} is joined to ${realUserId}'s memory file.`);
   }
 
-  const history = readMemory(storage, realUserId, persona);
+  const history = readMemory(storage, realUserId, personas, defaultKey);
   const messages = [...history, { role: "user", content: message }];
 
   status("ai", `Called AI as ${realUserId} using ${model}: ${message}`);

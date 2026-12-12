@@ -120,7 +120,12 @@ export function createCommands(config) {
       },
       handler: async ({ storage, userId }) => {
         status("command", `User ${userId} requested to clear their memory file.`);
-        await clearMemory(storage, userId, personas[defaultPersona(config)]);
+        await clearMemory(
+          storage,
+          userId,
+          personas[defaultPersona(config)],
+          defaultPersona(config)
+        );
         return "Your memory file was cleared and set to the default prompt!";
       }
     },
@@ -148,7 +153,7 @@ export function createCommands(config) {
         }
 
         status("command", `User ${userId} requested to change their prompt.`);
-        await clearMemory(storage, userId, personas[prompt]);
+        await clearMemory(storage, userId, personas[prompt], prompt);
         return `Your memory file was cleared and your prompt was set to ${prompt}!`;
       }
     },
