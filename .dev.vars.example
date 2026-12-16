@@ -1,0 +1,5 @@
+# Copy to .dev.vars for local `wrangler dev` and command registration.
+DISCORD_TOKEN=your-bot-token
+DISCORD_APP_ID=your-application-id
+MELBOW_AI_TOKEN=your-ai-provider-token
+# MELBOW_AI_TOKEN_FALLBACK=your-fallback-ai-token

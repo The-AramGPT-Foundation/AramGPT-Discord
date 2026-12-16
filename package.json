@@ -5,14 +5,18 @@
   "type": "module",
   "scripts": {
     "dev": "wrangler dev --port 8787",
-    "build": "node --check src/worker.js && node --check src/gateway.js",
+    "build": "node --check src/worker.js && node --check src/gateway.js && node --check src/melbow/common.js && node --check src/melbow/commands.js && node --check src/melbow/prompt.js",
     "deploy": "wrangler deploy",
     "register:commands": "node scripts/register-commands.mjs",
+    "melbow:update": "bash scripts/melbow-update.sh",
+    "melbow:check": "bash scripts/melbow-update.sh check",
+    "melbow:preview": "bash scripts/melbow-update.sh preview",
+    "melbow:bump": "bash scripts/melbow-update.sh bump",
     "secret:token": "wrangler secret put DISCORD_TOKEN",
     "secret:groq": "wrangler secret put GROQ_API_KEY"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "^4.20250601.0",
-    "wrangler": "^3.91.0"
+    "@cloudflare/workers-types": "^5.20261207.1",
+    "wrangler": "^4.171.1"
   }
 }
